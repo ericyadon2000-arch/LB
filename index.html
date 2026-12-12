@@ -1,0 +1,109 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#1f2a5a">
+<title>Ma lecture du jour</title><link rel="manifest" href="manifest.json"><link rel="apple-touch-icon" href="icon-192.png"><link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light;--bg:#f3f5fb;--ink:#161b33;--head:#1f2a5a;--soft:#dde2f2;--gold:#b87d00;--ok:#1f7a54}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#11142a;--ink:#e6e8f5;--head:#aab6f0;--soft:#272c4d;--gold:#f0b83c;--ok:#5fcf9d}}
+body{margin:0 auto;max-width:40rem;padding:1rem;background:var(--bg);color:var(--ink);font:1rem/1.5 system-ui,sans-serif}
+h1,h2,h3,#text{font-family:Georgia,serif}h1{color:var(--head);margin:.3rem 0}
+button,input{font:inherit;padding:.6rem .9rem;border-radius:.6rem;border:1px solid var(--soft);background:var(--soft);color:var(--ink)}
+button:disabled{opacity:.5}.row{display:flex;gap:.5rem;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#week{display:grid;grid-template-columns:repeat(7,1fr);gap:.3rem;margin:.8rem 0}
+#week button{padding:.5rem 0}#week .done{background:var(--ok);color:var(--bg)}#week .sel{border:2px solid var(--gold)}
+progress{width:100%;accent-color:var(--gold)}#text{font-size:1.15rem;line-height:1.75}sup{color:var(--gold);margin-right:.2rem}
+#mark{width:100%;background:var(--head);color:var(--bg);margin:1rem 0}
+[hidden]{display:none!important}#bar{position:sticky;top:0;background:var(--bg);padding:.4rem 0;display:flex;gap:.5rem}
+select,#search input{font:inherit;padding:.55rem;border-radius:.6rem;border:1px solid var(--soft);background:var(--bg);color:var(--ink);max-width:100%}
+summary{cursor:pointer;padding:.5rem 0;font-weight:600}.result{display:block;width:100%;text-align:left;margin:.4rem 0}.hit{background:var(--soft);border-bottom:2px solid var(--gold)}
+#search .row>*{flex:1 1 8rem;min-width:0}#text h2{font-size:1.3em}
+</style></head><body>
+<div id="bar"><button id="smaller" aria-label="Diminuer la taille du texte">A−</button><button id="bigger" aria-label="Augmenter la taille du texte">A+</button></div>
+<details id="search"><summary>Rechercher dans la Bible</summary>
+<p class="row"><select id="book" aria-label="Livre"></select><select id="chap" aria-label="Chapitre"></select><input id="verse" type="number" min="1" placeholder="Verset" aria-label="Verset" size="5"><button id="openref">Ouvrir</button></p>
+<p class="row"><input id="q" type="search" placeholder="Mot ou phrase" aria-label="Mot ou phrase"><select id="scope" aria-label="Où chercher"><option value="">Toute la Bible</option></select><button id="find">Chercher</button></p>
+<p id="info" aria-live="polite"></p><div id="results"></div></details>
+<button id="back" hidden>Revenir à la lecture du jour</button>
+<div id="day"><h1 id="title"></h1><p id="ref"></p>
+<div class="row"><button id="prev">Jour précédent</button><button id="next">Jour suivant</button></div>
+<div id="week"></div><div id="stats"></div></div>
+<div id="text" aria-live="polite"></div><button id="mark"></button>
+<p><label>Début du programme <input type="date" id="start"></label></p>
+<script>
+const ORDER="GEN Genèse 1-11,JOB Job 1-42,GEN Genèse 12-50,EXO Exode 1-40,LEV Lévitique 1-27,NUM Nombres 1-36,DEU Deutéronome 1-34,JOS Josué 1-24,JDG Juges 1-21,RUT Ruth 1-4,1SA 1_Samuel 1-31,2SA 2_Samuel 1-24,1CH 1_Chroniques 1-29,PSA Psaumes 1-150,1KI 1_Rois 1-11,PRO Proverbes 1-31,ECC Ecclésiaste 1-12,SNG Cantique 1-8,2CH 2_Chroniques 1-9,1KI 1_Rois 12-22,2CH 2_Chroniques 10-20,OBA Abdias 1-1,JOL Joël 1-3,2KI 2_Rois 1-14,JON Jonas 1-4,AMO Amos 1-9,HOS Osée 1-14,2CH 2_Chroniques 21-26,ISA Ésaïe 1-66,MIC Michée 1-7,2KI 2_Rois 15-20,2CH 2_Chroniques 27-32,NAM Nahum 1-3,ZEP Sophonie 1-3,HAB Habacuc 1-3,JER Jérémie 1-52,2KI 2_Rois 21-25,2CH 2_Chroniques 33-36,LAM Lamentations 1-5,EZK Ézéchiel 1-48,DAN Daniel 1-12,EZR Esdras 1-6,HAG Aggée 1-2,ZEC Zacharie 1-14,EST Esther 1-10,EZR Esdras 7-10,NEH Néhémie 1-13,MAL Malachie 1-4,MAT Matthieu 1-28,MRK Marc 1-16,LUK Luc 1-24,JHN Jean 1-21,ACT Actes 1-14,JAS Jacques 1-5,GAL Galates 1-6,ACT Actes 15-18,1TH 1_Thessaloniciens 1-5,2TH 2_Thessaloniciens 1-3,ACT Actes 19-20,1CO 1_Corinthiens 1-16,2CO 2_Corinthiens 1-13,ROM Romains 1-16,ACT Actes 21-28,EPH Éphésiens 1-6,PHP Philippiens 1-4,COL Colossiens 1-4,PHM Philémon 1-1,1TI 1_Timothée 1-6,TIT Tite 1-3,1PE 1_Pierre 1-5,HEB Hébreux 1-13,2TI 2_Timothée 1-4,2PE 2_Pierre 1-3,JUD Jude 1-1,1JN 1_Jean 1-5,2JN 2_Jean 1-1,3JN 3_Jean 1-1,REV Apocalypse 1-22";
+const CH=ORDER.split(',').flatMap(s=>{const[id,n,r]=s.split(' '),[a,b]=r.split('-').map(Number);return Array.from({length:b-a+1},(_,i)=>({id,n:n.replace('_',' '),c:a+i}))});
+const PLAN=Array.from({length:365},(_,i)=>CH.slice(Math.floor(i*CH.length/365),Math.floor((i+1)*CH.length/365)));
+const $=id=>document.getElementById(id);
+const day=(y,m,d)=>Date.UTC(y,m,d)/864e5;
+const today=()=>{const d=new Date();return day(d.getFullYear(),d.getMonth(),d.getDate())};
+const parse=s=>{const[y,m,d]=s.split('-').map(Number);return day(y,m-1,d)};
+const fmt=e=>new Date(e*864e5).toLocaleDateString('fr-FR',{timeZone:'UTC',weekday:'long',day:'numeric',month:'long'});
+let S={start:'2027-01-01',done:{}};try{S=JSON.parse(localStorage.bible)||S}catch{}
+const save=()=>{try{localStorage.bible=JSON.stringify(S)}catch{}};
+const clamp=i=>Math.max(0,Math.min(364,i));
+let sel=clamp(today()-parse(S.start)),token=0;
+const url=x=>`https://bible.helloao.org/api/fra_lsg/${x.id}/${x.c}.json`;
+const label=l=>l.map(x=>x.n+' '+x.c).join(', ');
+function stats(name,from,to){
+ const st=parse(S.start);let n=0,read=0,onTime=0;
+ for(let e=from;e<=to;e++){const i=e-st;if(i<0||i>364)continue;n++;if(i in S.done){read++;if(S.done[i]===e)onTime++}}
+ const p=v=>n?Math.round(100*v/n):0;
+ return `<p>${name} : <b>${p(read)} %</b> lu, dont ${p(onTime)} % le jour même<progress max="100" value="${p(read)}"></progress></p>`;
+}
+function draw(){
+ const st=parse(S.start),t=today(),d=new Date(t*864e5),mon=t-(d.getUTCDay()+6)%7;
+ $('title').textContent=`Jour ${sel+1} sur 365`;
+ $('ref').textContent=`${fmt(st+sel)} : ${label(PLAN[sel])}`;
+ $('stats').innerHTML=stats('Cette semaine',mon,mon+6)+stats('Ce mois',day(d.getUTCFullYear(),d.getUTCMonth(),1),day(d.getUTCFullYear(),d.getUTCMonth()+1,0));
+ $('week').replaceChildren(...[...'LMMJVSD'].map((l,k)=>{const i=mon+k-st,b=document.createElement('button');b.textContent=l;b.disabled=i<0||i>364;b.className=(i in S.done?'done ':'')+(i===sel?'sel':'');b.onclick=()=>go(i);return b}));
+ const m=$('mark');m.disabled=st+sel>t;
+ m.textContent=m.disabled?'Disponible le '+fmt(st+sel):sel in S.done?'Lu (toucher pour annuler)':'Marquer comme lu';
+ $('prev').disabled=!sel;$('next').disabled=sel===364;$('start').value=S.start;
+}
+const verseText=v=>(v.content||[]).map(c=>typeof c==='string'?c:c.text||'').join(' ');
+async function show(list,target){
+ const mine=++token,box=$('text');box.textContent='Chargement…';const out=document.createDocumentFragment();
+ try{for(const x of list){
+  const r=await fetch(url(x));if(!r.ok)throw 0;const j=await r.json();
+  const h=document.createElement('h2');h.textContent=x.n+' '+x.c;out.append(h);let p;
+  for(const v of j.chapter.content){
+   if(v.type==='heading'){const t=document.createElement('h3');t.textContent=verseText(v);out.append(t);p=null}
+   else if(v.type==='verse'){if(!p){p=document.createElement('p');out.append(p)}const w=document.createElement('span'),n=document.createElement('sup');n.textContent=v.number;w.append(n,verseText(v)+' ');if(v.number===target)w.className='hit';p.append(w)}
+  }
+ }if(mine===token){box.replaceChildren(out);box.querySelector('.hit')?.scrollIntoView({block:'center'})}}
+ catch{if(mine===token)box.textContent='Texte indisponible. Connectez-vous à Internet puis réessayez.'}
+}
+const load=()=>show(PLAN[sel]);
+const mode=d=>{$('day').hidden=!d;$('mark').hidden=!d;$('back').hidden=d};
+function go(i){mode(true);sel=clamp(i);draw();load()}
+const BOOK={};for(const x of CH){BOOK[x.id]??={n:x.n,max:0};BOOK[x.id].max=Math.max(BOOK[x.id].max,x.c)}
+for(const id of 'GEN EXO LEV NUM DEU JOS JDG RUT 1SA 2SA 1KI 2KI 1CH 2CH EZR NEH EST JOB PSA PRO ECC SNG ISA JER LAM EZK DAN HOS JOL AMO OBA JON MIC NAM HAB ZEP HAG ZEC MAL MAT MRK LUK JHN ACT ROM 1CO 2CO GAL EPH PHP COL 1TH 2TH 1TI 2TI TIT PHM HEB JAS 1PE 2PE 1JN 2JN 3JN JUD REV'.split(' ')){$('book').add(new Option(BOOK[id].n,id));$('scope').add(new Option(BOOK[id].n,id))}
+const chapters=()=>$('chap').replaceChildren(...Array.from({length:BOOK[$('book').value].max},(_,i)=>new Option('Chapitre '+(i+1),i+1)));
+$('book').onchange=chapters;chapters();
+function openRef(id,c,v){mode(false);$('search').open=false;show([{id,c,n:BOOK[id].n}],v)}
+$('openref').onclick=()=>openRef($('book').value,+$('chap').value,+$('verse').value);
+$('back').onclick=()=>go(sel);
+const norm=t=>' '+t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/œ/g,'oe').replace(/[^a-z0-9]+/g,' ').trim()+' ';
+let INDEX;
+async function index(){
+ if(INDEX)return INDEX;
+ const r=await fetch('https://bible.helloao.org/api/fra_lsg/complete.json');if(!r.ok)throw 0;
+ return INDEX=(await r.json()).books.flatMap(b=>b.chapters.flatMap(k=>{const ch=k.chapter||k;return ch.content.filter(v=>v.type==='verse').map(v=>{const t=verseText(v);return{id:b.id,c:ch.number,v:v.number,t,k:norm(t)}})}));
+}
+$('find').onclick=async()=>{
+ const q=norm($('q').value),scope=$('scope').value,info=$('info'),res=$('results');res.replaceChildren();
+ if(!q.trim()){info.textContent='Saisissez un mot ou une phrase.';return}
+ info.textContent='Recherche… La première fois, toute la Bible est téléchargée (plusieurs Mo).';
+ try{const hits=(await index()).filter(x=>(!scope||x.id===scope)&&x.k.includes(q));
+  info.textContent=`${hits.length} verset(s) trouvé(s)`+(hits.length>100?', les 100 premiers sont affichés':'');
+  for(const x of hits.slice(0,100)){const el=document.createElement('button'),t=document.createElement('b');el.className='result';t.textContent=`${BOOK[x.id].n} ${x.c}:${x.v}`;el.append(t,' '+x.t);el.onclick=()=>openRef(x.id,x.c,x.v);res.append(el)}
+ }catch{info.textContent='Recherche impossible. Connectez-vous à Internet pour le premier téléchargement.'}
+};
+$('q').onkeydown=e=>{if(e.key==='Enter')$('find').click()};
+const size=d=>{S.size=Math.min(2.2,Math.max(.9,(S.size||1.15)+d));$('text').style.fontSize=$('results').style.fontSize=S.size+'rem';save()};
+$('smaller').onclick=()=>size(-.15);$('bigger').onclick=()=>size(.15);size(0);
+$('prev').onclick=()=>go(sel-1);$('next').onclick=()=>go(sel+1);
+$('mark').onclick=()=>{if(sel in S.done)delete S.done[sel];else S.done[sel]=today();save();draw()};
+$('start').onchange=e=>{if(!e.target.value)return;if(Object.keys(S.done).length){e.target.value=S.start;e.target.insertAdjacentText('afterend',' Date verrouillée : des lectures sont déjà validées.');return}S.start=e.target.value;save();go(today()-parse(S.start))};
+go(sel);
+if('serviceWorker'in navigator)navigator.serviceWorker.register('sw.js').then(()=>navigator.serviceWorker.ready).then(async()=>{for(const x of PLAN.slice(sel,sel+7).flat())await fetch(url(x))}).catch(()=>{});
+</script></body></html>
